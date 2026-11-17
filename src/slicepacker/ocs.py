@@ -562,7 +562,13 @@ class OCSPod:
         return self.stitched[job_id]
 
     def swap_target(self, job_id: str, failed_cube: int) -> Optional[int]:
-        """A healthy whole cube in the same domain to replace ``failed_cube``."""
+        """A healthy whole cube in the same domain to replace ``failed_cube``.
+
+        ``job_id`` is not used: the answer depends only on the failed cube's
+        domain, the spare policy and which cubes are free. Checking that ``failed_cube`` belongs to
+        ``job_id``'s slice is the caller's job: ``recover()`` checks it,
+        ``apply_swap()`` does not.
+        """
         d = self.domain(failed_cube)
         pool = [c for c in self.spare_pool if self.domain(c) == d
                 and self.is_whole_free(c, include_spares=True)]

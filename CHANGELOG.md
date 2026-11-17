@@ -100,6 +100,25 @@ static torus on matched seeds. Nothing existing changes.
   `validation/validate_ocs.py`, `README.md` and `docs/ocs-cubes.md`, the four
   bound files this review changed. No other entry changes.
 
+### Fixed (independent mutation run on PR #2, 2026-11-17)
+
+- **Ten tests pin behaviour that one-line mutants of `ocs.py` changed with no
+  test failing:** the `allocated_chips()` and `unhealthy_chips()` sums,
+  `restitch_chips_lost` for 1, 2, 8 and 64 cubes, release of a sub-cube
+  slice, `cube_shapes()` at limits 0 and 1, and the default sub-cube shapes
+  with their axis orders. `tests/test_ocs_assurance.py` holds 35 tests.
+  `make test` collects 192: 127 on the static model and 65 on the OCS mode.
+- Docstrings now say that `swap_target()` does not use `job_id`, that
+  `apply_swap()` does not check that the failed cube belongs to the job, and
+  that `exposure()["median"]` is the upper median. No output changes.
+- `STATUS.md` says 105 unit tests, the current count. 1.1.0 had 104;
+  `tests/test_odd_cordon.py` was added after it.
+  `CITATION.cff` no longer says the worst case is exactly half for every
+  shape: a shape with only odd sides loses more.
+- `evidence.json` re-binds `src/slicepacker/ocs.py`,
+  `src/slicepacker/cordon.py` and `README.md`, whose text changed. No other
+  entry changes.
+
 ## 1.1.0 --- 2026-09-02
 
 The repository gains its first measurement, and the boundary around it.

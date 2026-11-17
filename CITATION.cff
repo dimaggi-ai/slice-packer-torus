@@ -8,8 +8,10 @@ abstract: >-
   packing model that replaces the free-chip count with the largest job still
   placeable, and measures how far apart the two drift. A cordon model in which
   the cost of one chip failure depends on where the chip was, ranging from one
-  face to half the slice, with a worst case of exactly half that no shape can
-  reduce. A re-embedding model that prices shrinking in place, which keeps the
+  face to the worst case: when a slice may only shrink by pulling a face in
+  and may not re-form across a ring's seam, that is half the slice for every shape with an even non-unit side and more
+  for a shape with only odd sides, so no shape brings it below half. A
+  re-embedding model that prices shrinking in place, which keeps the
   hardware and breaks the checkpoint, against moving, which keeps the checkpoint
   and costs other tenants. A tenancy model that prices blast-domain isolation
   and identifies a request that isolation cannot satisfy at any price. And a

@@ -11,7 +11,8 @@ from __future__ import annotations
 import pytest
 
 from slicepacker.cordon import cheapest_shrink
-from slicepacker.ocs import OCSConfig, OCSPod, SubSlice, StitchedSlice, stitch_circuits
+from slicepacker.ocs import (GKE_SUBCUBE_SHAPES, OCSConfig, OCSPod, SubSlice,
+                             StitchedSlice, stitch_circuits)
 from slicepacker.packing import Fabric, NoPlacement, Request
 from slicepacker.torus import SliceRect, Topology
 
@@ -304,3 +305,103 @@ def test_apply_swap_refuses_a_sub_cube_job_and_changes_nothing():
 def test_recover_on_an_unknown_job_is_still_a_key_error():
     with pytest.raises(KeyError):
         OCSPod(4).recover("nobody", 0, (0, 0, 0))
+
+
+# -- Verifier mutation survivors (compute-assurance-tasks#114, 2026-11-17) -------
+# Each test below pins behaviour that a one-line mutant of ocs.py changed without
+# any test failing.
+
+
+def test_allocated_chips_adds_stitched_and_sub_cube_chips():
+    pod = OCSPod(64)
+    pod.place("big", 64)
+    pod.place("s1", 8)
+    pod.place("s2", 8)
+    assert "big" in pod.stitched and set(pod.sub) == {"s1", "s2"}
+    assert pod.allocated_chips() == 80
+
+
+def test_unhealthy_chips_counts_each_failed_chip_once():
+    pod = OCSPod(64)
+    assert pod.unhealthy_chips() == 0
+    pod.fail(0, (0, 0, 0))
+    pod.fail(0, (1, 0, 0))
+    pod.fail(5, (0, 0, 0))
+    assert pod.unhealthy_chips() == 3
+    pod.fail(5, (0, 0, 0))
+    assert pod.unhealthy_chips() == 3
+
+
+def test_restitch_loss_for_1_2_8_and_64_cubes():
+    """One cube has nothing to re-stitch to; 2 drop to 1; 8 drop to 6, since 7
+    cubes have no shape under the default cap; 64 drop to 48."""
+    for cubes, lost in ((1, 64), (2, 64), (8, 128), (64, 1024)):
+        pod = OCSPod(64)
+        s = pod.place("j", cubes * 64)
+        assert len(s.cubes) == cubes
+        assert pod.recover("j", s.cubes[0], (0, 0, 0)).restitch_chips_lost == lost
+
+
+def test_releasing_one_sub_slice_keeps_the_other():
+    pod = OCSPod(64)
+    a = pod.place("a", 8)
+    b = pod.place("b", 8)
+    assert a.cube == b.cube
+    free = pod.free_chips()
+    pod.release("a")
+    assert "a" not in pod.sub and pod.sub["b"] == b
+    assert pod.free_chips() == free + 8
+    assert a.cube in pod.partial_cubes()
+
+
+def test_releasing_the_last_sub_slice_frees_the_whole_cube():
+    pod = OCSPod(1)
+    pod.place("a", 8)
+    pod.place("b", 8)
+    with pytest.raises(NoPlacement):
+        pod.place("whole", 64)
+    pod.release("a")
+    pod.release("b")
+    assert pod.partial_cubes() == set() and pod.is_whole_free(0)
+    assert pod.place("whole", 64).cubes == (0,)
+
+
+def test_releasing_a_sub_slice_twice_is_a_key_error():
+    pod = OCSPod(64)
+    pod.place("a", 8)
+    pod.place("b", 8)
+    for job in ("a", "b"):
+        pod.release(job)
+        with pytest.raises(KeyError):
+            pod.release(job)
+
+
+def test_cube_shapes_at_limits_zero_and_one():
+    pod = OCSPod(64)
+    assert pod.cube_shapes(1, 0) == ()
+    assert pod.cube_shapes(1, 1) == ((1, 1, 1),)
+
+
+def test_a_one_cube_pod_places_a_whole_cube_slice():
+    pod = OCSPod(1)
+    s = pod.place("x", 64)
+    assert isinstance(s, StitchedSlice) and s.cubes == (0,)
+
+
+def test_default_sub_cube_shapes_are_the_documented_four():
+    assert GKE_SUBCUBE_SHAPES == ((2, 2, 1), (2, 2, 2), (2, 2, 4), (2, 4, 4))
+    assert OCSConfig().subcube_shapes == GKE_SUBCUBE_SHAPES
+
+
+def test_sub_cube_candidates_are_the_allowed_axis_orders():
+    expected = {
+        4: [(1, 2, 2), (2, 1, 2), (2, 2, 1)],
+        8: [(2, 2, 2)],
+        16: [(2, 2, 4), (2, 4, 2), (4, 2, 2)],
+        32: [(2, 4, 4), (4, 2, 4), (4, 4, 2)],
+    }
+    for chips, orders in expected.items():
+        pod = OCSPod(64)
+        assert pod.subcube_candidates(chips) == orders
+        s = pod.place("z", chips)
+        assert isinstance(s, SubSlice) and s.rect.extent == orders[0]
