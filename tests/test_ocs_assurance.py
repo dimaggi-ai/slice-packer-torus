@@ -405,3 +405,71 @@ def test_sub_cube_candidates_are_the_allowed_axis_orders():
         assert pod.subcube_candidates(chips) == orders
         s = pod.place("z", chips)
         assert isinstance(s, SubSlice) and s.rect.extent == orders[0]
+
+
+# Task114 behavior contracts from CTO review7224879862; allocator unchanged.
+def test_survivor_stitched_shape_refusal_preserves_state():
+    pod = OCSPod(8, OCSConfig(max_cubes_per_axis=4))
+    with pytest.raises(NoPlacement):
+        pod.place("bad", 5 * 64)
+    assert pod.allocated_chips() == 0
+    assert pod.place("good", 64).chips == 64
+
+
+def test_survivor_subcube_no_room_refuses_and_recovers():
+    pod = OCSPod(1)
+    pod.place("whole", 64)
+    with pytest.raises(NoPlacement):
+        pod.place("sub", 32)
+    assert pod.allocated_chips() == 64
+    pod.release("whole")
+    assert pod.place("sub", 32).chips == 32
+
+
+def test_survivor_cube_fabric_respects_host_and_failed_chips():
+    pod = OCSPod(2)
+    pod.place("a", 32)
+    pod.place("b", 16)
+    assert pod.place("c", 32).cube == 1
+    failed = OCSPod(1)
+    failed.place("a", 32)
+    failed.fail(0, (2, 0, 0))
+    with pytest.raises(NoPlacement):
+        failed.place("b", 32)
+    assert failed.allocated_chips() == 32
+
+
+def test_survivor_subcube_hosts_use_fullest_after_release():
+    for release in (False, True):
+        pod = OCSPod(3)
+        pod.place("a", 32)
+        pod.place("b", 16)
+        pod.place("c", 32)
+        if release:
+            pod.release("a")
+        assert pod.place("d", 16).cube == (1 if release else 0)
+
+
+def test_survivor_largest_placeable_checks_all_sizes():
+    assert OCSPod(7, OCSConfig(max_cubes_per_axis=4)).largest_placeable() == 384
+    pod = OCSPod(1)
+    pod.place("a", 32)
+    assert pod.largest_placeable() == 32
+
+
+def test_survivor_no_spare_strands_no_chips_on_swap():
+    pod = OCSPod(1)
+    pod.place("a", 64)
+    outcome = pod.recover("a", 0, (0, 0, 0))
+    assert not outcome.can_swap
+    assert outcome.stranded_on_swap == 0
+
+
+def test_survivor_cube_coordinates_and_face_indices():
+    from slicepacker.ocs import _face_positions
+    pod = OCSPod(64)
+    placed = pod.place("a", 4096)
+    cube = placed.cube_at((2, 2, 2))
+    assert placed.position(placed.cubes.index(cube)) == (2, 2, 2)
+    assert pod.recover("a", cube, (0, 0, 0)).cordon_chips_lost == 2048
+    assert _face_positions(SliceRect((2, 2, 0), (2, 2, 4)), 2, (4, 4, 4)) == [10, 11, 14, 15]

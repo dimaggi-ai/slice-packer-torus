@@ -125,7 +125,7 @@ def test_off_cube_sizes_are_refused_not_rounded():
     pod = OCSPod(8)
     with pytest.raises(NoPlacement):
         pod.place("a", 96)
-    with pytest.raises(NoPlacement):
+    with pytest.raises(NoPlacement, match="no allowed sub-cube shape"):
         pod.place("b", 24)  # no allowed sub-cube shape
     assert pod.allocated_chips() == 0
 
