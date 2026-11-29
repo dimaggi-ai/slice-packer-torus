@@ -181,7 +181,7 @@ had been passing on machinery that was no longer there.
 
 ```bash
 make data          # fetch + SHA-verify the Titan dataset (once; ~4 MB)
-make test          # 192 tests: 105 unit and 22 mutation on the static model, 65 on the OCS mode (~5 min: each mutation reruns the registry)
+make test          # 199 tests: 105 unit and 22 mutation on the static model, 72 on the OCS mode (~5 min: each mutation reruns the registry)
 make validate      # 29 registry points and 16 declined items, then the OCS registry (18 points, 13 declined)
 make examples      # 24 examples, each pinned to its exit code
 make experiments   # the three figures quoted above; each exits 1 if it stops holding
@@ -221,7 +221,7 @@ registry is separate, so the 29 points above and their output are unchanged.
 
 ```bash
 PYTHONPATH=src:validation python validation/validate_ocs.py    # 18 points, 13 declined items
-PYTHONPATH=src:validation python -m pytest tests/test_ocs.py tests/test_ocs_assurance.py   # 53 tests and 12 mutations
+PYTHONPATH=src:validation python -m pytest tests/test_ocs.py tests/test_ocs_assurance.py   # 60 tests and 12 mutations
 PYTHONPATH=src python experiments/ocs/compare.py               # every table; exits 1 if a headline fails
 ```
 
