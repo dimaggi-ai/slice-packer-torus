@@ -33,7 +33,7 @@
     "README.md": {
       "source_type": "model-assumption",
       "location": "README.md",
-      "version_date": "2026-09-10 closure working tree; 2026-11-09 additive OCS section and make-target notes (compute-assurance-tasks#114); 2026-11-09 assurance fixes A1-A8; 2026-11-09 finding 3 qualified as a property of the face-pull, no-seam-crossing cordon (A2), its numbers unchanged; 2026-11-10 CTO review of PR #1: test and declined-item counts corrected in the make-target and command comments, finding 3 range stated for the 16x16x16 slice; re-bound after the 2026-11-17 survivor tests (compute-assurance-tasks#114); SHA-256 bound below; 2026-11-29 survivor regression test counts updated",
+      "version_date": "2026-09-10 closure working tree; 2026-11-09 additive OCS section and make-target notes (compute-assurance-tasks#114); 2026-11-09 assurance fixes A1-A8; 2026-11-09 finding 3 qualified as a property of the face-pull, no-seam-crossing cordon (A2), its numbers unchanged; 2026-11-10 CTO review of PR #1: test and declined-item counts corrected in the make-target and command comments, finding 3 range stated for the 16x16x16 slice; re-bound after the 2026-11-17 survivor tests (compute-assurance-tasks#114); SHA-256 bound below; 2026-11-29 survivor regression test counts updated; 2026-11-29 additional contract test counts updated",
       "license_or_reuse": "Repository-authored analysis; third-party facts referenced, no new external raw data redistributed",
       "scope": "Local authoritative definition or claim. External provenance retained in SOURCES/REFERENCES and inline citations; scenario choices are not empirical measurements."
     },
@@ -338,7 +338,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "de7f9e04059905b5dacc8cc22b27b41b9b10223da6450c4bedfb0425f598f2d0"
+      "sha256": "340ddb60a94a981b65265d0e5bc110e99b930e15b0aeeaa63996d8755d401a24"
     },
     {
       "path": "src/slicepacker/ocs.py",

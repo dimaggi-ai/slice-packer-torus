@@ -473,3 +473,62 @@ def test_survivor_cube_coordinates_and_face_indices():
     assert placed.position(placed.cubes.index(cube)) == (2, 2, 2)
     assert pod.recover("a", cube, (0, 0, 0)).cordon_chips_lost == 2048
     assert _face_positions(SliceRect((2, 2, 0), (2, 2, 4)), 2, (4, 4, 4)) == [10, 11, 14, 15]
+
+
+# Additional contract probes from independent review; not original mutant IDs.
+def test_failed_chip_in_nonzero_cube_refuses_subslice_and_recovers():
+    pod = OCSPod(2)
+    pod.place("whole", 64)
+    partial = pod.place("partial", 32)
+    assert partial.cube == 1
+    healthy = pod.copy()
+    assert healthy.place("healthy", 32).cube == partial.cube
+
+    pod.fail(partial.cube, (2, 0, 0))
+    before = dict(pod.sub)
+    with pytest.raises(NoPlacement):
+        pod.place("refused", 32)
+    assert pod.sub == before
+
+    pod.release("whole")
+    recovered = pod.place("recovered", 32)
+    assert recovered.cube == 0
+    assert recovered.chips == 32
+
+
+def test_stitched_cube_coordinates_invert_documented_row_major_order():
+    stitched = OCSPod(64).place("whole", 4096)
+    # Check every coordinate, including asymmetric (1, 2, 3); no host-ID tie rule.
+    for index, cube in enumerate(stitched.cubes):
+        pos = stitched.position(index)
+        assert stitched.cube_at(pos) == cube
+
+
+def test_uncapped_five_cubes_are_valid_with_capped_refusal_control():
+    uncapped = OCSPod(8, OCSConfig(max_cubes_per_axis=None))
+    stitched = uncapped.place("five", 320)
+    assert stitched.chips == 320
+    assert len(set(stitched.cubes)) == 5
+    assert len({uncapped.domain(c) for c in stitched.cubes}) == 1
+
+    capped = OCSPod(8)
+    with pytest.raises(NoPlacement):
+        capped.place("five", 320)
+    assert not capped.stitched
+    assert capped.place("four", 256).chips == 256
+
+
+def test_equal_occupancy_uses_existing_partial_without_host_id_tie_rule():
+    pod = OCSPod(3)
+    for job, size in (("a", 32), ("b", 16), ("c", 32), ("d", 16)):
+        pod.place(job, size)
+    pod.release("a")
+    existing = pod.partial_cubes()
+    assert len(existing) == 2
+    assert {sum(s.chips for s in pod.sub.values() if s.cube == c)
+            for c in existing} == {32}
+    fresh = {c for c in range(pod.n_cubes) if pod.is_whole_free(c)}
+    assert len(fresh) == 1
+    assert pod.place("equal", 16).cube in existing
+    # Fullest-first does not specify which equal-occupancy cube wins.
+    assert all(pod.is_whole_free(c) for c in fresh)
