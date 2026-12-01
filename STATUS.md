@@ -5,7 +5,7 @@
 ## What works
 
 Everything documented in the README, reproducible from a clean checkout with
-`make venv && make data && make smoke-test`. 104 unit tests, 22 mutation
+`make venv && make data && make smoke-test`. 105 unit tests (104 at 1.1.0), 22 mutation
 tests, 29 registry points, 24 examples pinned to their exit codes, and 3
 experiments that exit
 non-zero if the figure the README quotes stops holding.

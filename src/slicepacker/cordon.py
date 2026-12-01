@@ -155,6 +155,9 @@ def exposure(rect: SliceRect) -> Dict[str, float]:
     The spread between best and worst is the point. A slice whose exposure is
     flat has no bad chips; a slice whose worst case is eight times its best has
     a lottery running underneath it that nobody is tracking.
+
+    ``median`` is the upper median: for an even number of chips it is the
+    higher of the two middle costs, not their mean.
     """
     costs = sorted(cordon_cost(rect, c) for c in rect.coords())
     total = rect.chips
