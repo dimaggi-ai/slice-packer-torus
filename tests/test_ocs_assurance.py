@@ -498,6 +498,9 @@ def test_failed_chip_in_nonzero_cube_refuses_subslice_and_recovers():
 
 def test_stitched_cube_coordinates_invert_documented_row_major_order():
     stitched = OCSPod(64).place("whole", 4096)
+    # Pin order independently: consistently reversed encoding/decoding is not row-major.
+    assert stitched.position(1) == (0, 0, 1)
+    assert stitched.cube_at((0, 0, 1)) == stitched.cubes[1]
     # Check every coordinate, including asymmetric (1, 2, 3); no host-ID tie rule.
     for index, cube in enumerate(stitched.cubes):
         pos = stitched.position(index)
