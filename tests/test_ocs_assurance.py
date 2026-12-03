@@ -501,6 +501,8 @@ def test_stitched_cube_coordinates_invert_documented_row_major_order():
     # Pin order independently: consistently reversed encoding/decoding is not row-major.
     assert stitched.position(1) == (0, 0, 1)
     assert stitched.cube_at((0, 0, 1)) == stitched.cubes[1]
+    assert stitched.position(4) == (0, 1, 0)
+    assert stitched.cube_at((0, 1, 0)) == stitched.cubes[4]
     # Check every coordinate, including asymmetric (1, 2, 3); no host-ID tie rule.
     for index, cube in enumerate(stitched.cubes):
         pos = stitched.position(index)
