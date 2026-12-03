@@ -7,7 +7,8 @@ static torus on matched seeds. Nothing existing changes.
 
 ### Added
 
-- Seven additional OCS regression scenarios and a specific no-shape refusal assertion cover the remaining behavior contracts from task114. Seventeen bounded mutation probes fail; seven changes are reconstructed from review descriptions, not verified as the reviewer's exact mutant IDs. Runtime behavior and the separate 170-survivor residual-risk disposition remain unchanged. The full suite now collects 199 cases.
+- Seven additional OCS regression scenarios and a specific no-shape refusal assertion cover the remaining behavior contracts from task114. Seventeen bounded mutation probes fail; seven changes are reconstructed from review descriptions, not verified as the reviewer's exact mutant IDs. Runtime behavior and the separate 170-survivor residual-risk disposition remain unchanged. That follow-up brought the full suite to 199 cases.
+- Four additional contract tests cover per-cube failed-chip refusal/recovery, row-major indexing, uncapped five-cube admission, and equal-occupancy partial-host reuse without imposing a host-ID tie rule. The full suite now collects 203 cases; runtime behavior is unchanged.
 
 - `ocs` --- a pod of cubes (default 4x4x4) stitched by optical circuit
   switches: super-slices of whole cubes, sub-slices inside one cube, a port
