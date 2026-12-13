@@ -175,6 +175,7 @@ def place_isolated(
     Mutates ``fabric`` and ``owners`` on success, exactly as
     :meth:`Fabric.place` does, so the two can be used interchangeably.
     """
+    fabric.require_new_job(request.job_id)
     tenant = request.tenant or request.job_id
     blockers = conflicts(request, fabric.pod, domains)
     if blockers:

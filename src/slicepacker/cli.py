@@ -101,18 +101,23 @@ def _requests(doc: Dict[str, Any], field: str = "demand") -> List[Request]:
     if not isinstance(raw, list):
         raise Unreadable(f"'{field}' must be a list")
     out: List[Request] = []
+    seen = set()
     for i, item in enumerate(raw):
         if not isinstance(item, dict):
             raise Unreadable(f"{field}[{i}] must be an object")
         try:
-            out.append(Request(
-                job_id=str(item["job_id"]),
-                chips=int(item["chips"]),
+            request = Request(
+                job_id=item["job_id"],
+                chips=item["chips"],
                 shape=tuple(item["shape"]) if item.get("shape") else None,
                 min_torus_dims=int(item.get("min_torus_dims", 0)),
                 tenant=str(item.get("tenant", "")),
                 priority=int(item.get("priority", 0)),
-            ))
+            )
+            if request.job_id in seen:
+                raise ValueError(f"duplicate job_id {request.job_id!r}")
+            seen.add(request.job_id)
+            out.append(request)
         except (KeyError, TypeError, ValueError) as exc:
             raise Unreadable(f"{field}[{i}]: {exc}") from exc
     return out

@@ -33,6 +33,11 @@ class NoPlacement(Exception):
     """No legal rectangle of the requested size fits anywhere free."""
 
 
+def _validate_job_id(job_id: str) -> None:
+    if not isinstance(job_id, str) or not job_id or job_id != job_id.strip():
+        raise ValueError("job_id must be a nonempty string without surrounding whitespace")
+
+
 @dataclass(frozen=True)
 class Request:
     """A tenant wants this many chips, under these constraints."""
@@ -49,8 +54,9 @@ class Request:
     priority: int = 0
 
     def __post_init__(self) -> None:
-        if self.chips < 1:
-            raise ValueError("a request needs at least one chip")
+        _validate_job_id(self.job_id)
+        if type(self.chips) is not int or self.chips < 1:
+            raise ValueError("chips must be a positive integer")
         if self.shape is not None and math.prod(self.shape) != self.chips:
             raise ValueError(
                 f"shape {self.shape} holds {math.prod(self.shape)} chips, "
@@ -152,6 +158,8 @@ class Fabric:
     unhealthy: Set[Coord] = field(default_factory=set)
 
     def __post_init__(self) -> None:
+        for job_id in self.allocations:
+            _validate_job_id(job_id)
         for coord in self.unhealthy:
             if len(coord) != self.pod.ndim:
                 raise ValueError(f"{coord} is not a coordinate in this pod")
@@ -204,8 +212,14 @@ class Fabric:
             return ()
         return (SliceRect(origin, shape) for origin in itertools.product(*ranges))
 
+    def require_new_job(self, job_id: str) -> None:
+        """An active ID denotes one allocation until explicitly released."""
+        if job_id in self.allocations:
+            raise ValueError(f"job_id {job_id!r} is already placed")
+
     def place(self, request: Request, *, objective: str = "diameter") -> SliceRect:
-        """Find and take a slice for this request, or raise :class:`NoPlacement`."""
+        """Reject duplicate IDs before searching. Raise NoPlacement if no slice fits."""
+        self.require_new_job(request.job_id)
         shapes: Sequence[Coord]
         if request.shape is not None:
             shapes = (request.shape,)

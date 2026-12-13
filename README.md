@@ -130,6 +130,17 @@ Exit codes are part of the interface: `0` answered, `1` **refused**, `2` the
 input could not be read. A refusal is a correct answer, and a scheduler that
 treats it as an error papers over the conditions this tool exists to surface.
 
+**SIMULATED · static pod requests (2026-12-13).** Use one case-sensitive
+string `job_id` per job and a positive integer `chips` count. The CLI
+rejects blank or whitespace-padded IDs, repeated demand IDs and invalid
+chip counts with exit 2. In Python, `Fabric.place` and `place_isolated`
+raise `ValueError` before replacing an active job. Release the old slice
+before reusing its ID. The geometry model reports placeable rectangles,
+without verifying scale-out or checkpoint throughput.
+
+Run the identity and recovery checks offline from the repository root
+with `PYTHONPATH=src python3 -m unittest discover -s tests -p test_request_identity.py -v`.
+
 ## The models
 
 | Module | What it decides |
@@ -181,7 +192,7 @@ had been passing on machinery that was no longer there.
 
 ```bash
 make data          # fetch + SHA-verify the Titan dataset (once; ~4 MB)
-make test          # 192 tests: 105 unit and 22 mutation on the static model, 65 on the OCS mode (~5 min: each mutation reruns the registry)
+make test          # static, identity, mutation and OCS suites (each mutation reruns the registry)
 make validate      # 29 registry points and 16 declined items, then the OCS registry (18 points, 13 declined)
 make examples      # 24 examples, each pinned to its exit code
 make experiments   # the three figures quoted above; each exits 1 if it stops holding
