@@ -35,7 +35,7 @@
       "location": "README.md",
       "version_date": "2026-09-10 closure working tree; 2026-11-09 additive OCS section and make-target notes (compute-assurance-tasks#114); 2026-11-09 assurance fixes A1-A8; 2026-11-09 finding 3 qualified as a property of the face-pull, no-seam-crossing cordon (A2), its numbers unchanged; 2026-11-10 CTO review of PR #1: test and declined-item counts corrected in the make-target and command comments, finding 3 range stated for the 16x16x16 slice; re-bound after the 2026-11-17 survivor tests (compute-assurance-tasks#114); SHA-256 bound below",
       "license_or_reuse": "Repository-authored analysis; third-party facts referenced, no new external raw data redistributed",
-      "scope": "Local authoritative definition or claim. External provenance retained in SOURCES/REFERENCES and inline citations; scenario choices are not empirical measurements."
+      "scope": "Local authoritative definition or claim. External provenance retained in SOURCES/REFERENCES and inline citations; scenario choices are not empirical measurements. | 2026-12-13 clarified request identity and retained the simulation baseline. Titan-dependent checks require separate data."
     },
     "titan": {
       "source_type": "public-dataset",
@@ -338,11 +338,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "a7aaa9eba6a28fa37bc696abf5ebf5ba54c554c6ef6341b1762a19cfc2af24b6"
+      "sha256": "284302837e6babe7dbe7870c8c6ca26197f4228ade3de17128ca237b0b77953f"
     },
     {
       "path": "src/slicepacker/ocs.py",
-      "sha256": "de22ce7b915211251cd87957758544ca08ddd02009c6076be42a4dbb228ed8e9"
+      "sha256": "c3ab780164fa67205af2dc86a783276c8b7796114133d57ac95952cc03224605"
     },
     {
       "path": "validation/validate_ocs.py",
@@ -358,7 +358,7 @@
     },
     {
       "path": "src/slicepacker/seam.py",
-      "sha256": "0212e52daa95100659dc2a42acfd2f087faf76744374d501487c5915444093c5"
+      "sha256": "59392629da763b270db314d44277301a6279713387420c7b852177e0ccbd7ebe"
     }
   ]
 }

@@ -130,6 +130,27 @@ Exit codes are part of the interface: `0` answered, `1` **refused**, `2` the
 input could not be read. A refusal is a correct answer, and a scheduler that
 treats it as an error papers over the conditions this tool exists to surface.
 
+**SIMULATED · pod requests (2026-12-13).** Use one case-sensitive
+string `job_id` per job and a positive integer `chips` count. Optional
+`priority` metadata accepts signed integers and defaults to zero. Placement
+follows arrival order. The CLI rejects blank or whitespace-padded IDs,
+repeated demand IDs and invalid chip counts or priorities with exit 2.
+In Python, `Fabric.place`, `SeamFabric.place`, `place_isolated` and
+`OCSPod.place` raise `ValueError` on a repeated active ID, preserving
+the existing allocation. Release the old slice before reusing its ID.
+`Fabric.unservable` includes requests whose IDs are
+already active. Both it and `isolation_cost` reject duplicate pending IDs.
+
+Scenario JSON requires unique object keys. Preloaded slices must fit the
+pod and cannot overlap other slices. A failed chip can lie inside a running
+slice. The `isolate` CLI compares two empty, healthy pods and returns exit 2
+for nonempty `allocations` or `unhealthy` inputs. For a populated pod use
+`place_isolated` with its fabric and owner map. The geometry model reports
+placeable rectangles without verifying scale-out or checkpoint throughput.
+
+Run the identity and recovery checks offline from the repository root
+with `PYTHONPATH=src python3 -m unittest discover -s tests -p test_request_identity.py -v`.
+
 ## The models
 
 | Module | What it decides |
@@ -181,7 +202,7 @@ had been passing on machinery that was no longer there.
 
 ```bash
 make data          # fetch + SHA-verify the Titan dataset (once; ~4 MB)
-make test          # 192 tests: 105 unit and 22 mutation on the static model, 65 on the OCS mode (~5 min: each mutation reruns the registry)
+make test          # static, identity, mutation and OCS suites (each mutation reruns the registry)
 make validate      # 29 registry points and 16 declined items, then the OCS registry (18 points, 13 declined)
 make examples      # 24 examples, each pinned to its exit code
 make experiments   # the three figures quoted above; each exits 1 if it stops holding

@@ -33,6 +33,18 @@ class NoPlacement(Exception):
     """No legal rectangle of the requested size fits anywhere free."""
 
 
+def _validate_job_id(job_id: str) -> None:
+    if not isinstance(job_id, str) or not job_id or job_id != job_id.strip():
+        raise ValueError("job_id must be a nonempty string without surrounding whitespace")
+
+
+def validate_job(job_id: str, chips: int) -> None:
+    """Check the common input contract before choosing a placement path."""
+    _validate_job_id(job_id)
+    if type(chips) is not int or chips < 1:
+        raise ValueError("chips must be a positive integer")
+
+
 @dataclass(frozen=True)
 class Request:
     """A tenant wants this many chips, under these constraints."""
@@ -49,15 +61,31 @@ class Request:
     priority: int = 0
 
     def __post_init__(self) -> None:
-        if self.chips < 1:
-            raise ValueError("a request needs at least one chip")
+        validate_job(self.job_id, self.chips)
+        if type(self.priority) is not int:
+            raise ValueError("priority must be an integer")
+        if self.shape is not None and (
+            not self.shape or any(type(n) is not int or n < 1 for n in self.shape)
+        ):
+            raise ValueError("shape needs positive integer extents")
         if self.shape is not None and math.prod(self.shape) != self.chips:
             raise ValueError(
                 f"shape {self.shape} holds {math.prod(self.shape)} chips, "
                 f"not the {self.chips} requested"
             )
-        if self.min_torus_dims < 0:
-            raise ValueError("min_torus_dims cannot be negative")
+        if type(self.min_torus_dims) is not int or self.min_torus_dims < 0:
+            raise ValueError("min_torus_dims must be a nonnegative integer")
+
+
+def distinct_requests(demand: Iterable[Request]) -> Tuple[Request, ...]:
+    """Reject duplicate pending IDs even if an earlier request was refused."""
+    batch = tuple(demand)
+    seen = set()
+    for request in batch:
+        if request.job_id in seen:
+            raise ValueError(f"duplicate job_id {request.job_id!r}")
+        seen.add(request.job_id)
+    return batch
 
 
 def candidate_shapes(chips: int, pod: Topology) -> Tuple[Coord, ...]:
@@ -152,9 +180,22 @@ class Fabric:
     unhealthy: Set[Coord] = field(default_factory=set)
 
     def __post_init__(self) -> None:
+        for job_id, rect in self.allocations.items():
+            _validate_job_id(job_id)
+            if not isinstance(rect, SliceRect) or not rect.fits_in(self.pod):
+                raise ValueError(f"allocation {job_id!r} does not fit in this pod")
+        for (a, first), (b, second) in itertools.combinations(self.allocations.items(), 2):
+            if first.overlaps(second):
+                raise ValueError(f"allocations {a!r} and {b!r} overlap")
+        # A cordon may intersect a live allocation until recovery.
         for coord in self.unhealthy:
-            if len(coord) != self.pod.ndim:
-                raise ValueError(f"{coord} is not a coordinate in this pod")
+            self._check_coord(coord)
+
+    def _check_coord(self, coord: Coord) -> None:
+        if len(coord) != self.pod.ndim or any(type(c) is not int for c in coord):
+            raise ValueError(f"{coord} is not a coordinate in this pod")
+        if any(c < 0 or c >= t for c, t in zip(coord, self.pod.extents)):
+            raise ValueError(f"{coord} is outside the pod")
 
     # -- occupancy -----------------------------------------------------------
 
@@ -204,8 +245,14 @@ class Fabric:
             return ()
         return (SliceRect(origin, shape) for origin in itertools.product(*ranges))
 
+    def require_new_job(self, job_id: str) -> None:
+        """An active ID denotes one allocation until explicitly released."""
+        if job_id in self.allocations:
+            raise ValueError(f"job_id {job_id!r} is already placed")
+
     def place(self, request: Request, *, objective: str = "diameter") -> SliceRect:
-        """Find and take a slice for this request, or raise :class:`NoPlacement`."""
+        """Reject duplicate IDs before searching. Raise NoPlacement if no slice fits."""
+        self.require_new_job(request.job_id)
         shapes: Sequence[Coord]
         if request.shape is not None:
             shapes = (request.shape,)
@@ -314,9 +361,14 @@ class Fabric:
         "can I admit all of them", which is a different and harder question.
         """
         out = []
-        for request in demand:
-            if request.shape is not None:
-                fits = any(self.is_free(r) for r in self.positions(request.shape))
+        for request in distinct_requests(demand):
+            if request.job_id in self.allocations:
+                fits = False
+            elif request.shape is not None:
+                rect = SliceRect((0,) * self.pod.ndim, request.shape)
+                fits = (rect.fits_in(self.pod)
+                        and rect.torus_dims(self.pod) >= request.min_torus_dims
+                        and any(self.is_free(r) for r in self.positions(request.shape)))
             else:
                 fits = self.can_place(request.chips,
                                       min_torus_dims=request.min_torus_dims)
@@ -346,10 +398,7 @@ class Fabric:
         """
         out = self.copy()
         for coord in coords:
-            if len(coord) != self.pod.ndim:
-                raise ValueError(f"{coord} is not a coordinate in this pod")
-            if any(c < 0 or c >= t for c, t in zip(coord, self.pod.extents)):
-                raise ValueError(f"{coord} is outside the pod")
+            self._check_coord(coord)
             out.unhealthy.add(coord)
         return out
 
