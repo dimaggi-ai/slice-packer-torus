@@ -206,6 +206,8 @@ class SliceRect:
         if len(self.origin) != len(self.extent):
             raise ValueError("origin and extent must have the same length")
         for o, e in zip(self.origin, self.extent):
+            if type(o) is not int or type(e) is not int:
+                raise ValueError("origin and extent require integer coordinates")
             if o < 0:
                 raise ValueError("origin coordinates must be non-negative")
             if e < 1:
@@ -236,7 +238,7 @@ class SliceRect:
         )
 
     def fits_in(self, topology: Topology) -> bool:
-        return all(
+        return self.ndim == topology.ndim and all(
             o + e <= t for o, e, t in zip(self.origin, self.extent, topology.extents)
         )
 

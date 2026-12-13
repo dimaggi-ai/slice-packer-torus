@@ -6,12 +6,18 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from slicepacker import Domains, Fabric, Request, Topology, place_isolated
+from slicepacker import (
+    Domains, Fabric, NoPlacement, Request, SliceRect, Topology, isolation_cost, place_isolated,
+)
 from slicepacker.cli import main
 
 
 def submit(command, demand, **extra):
     raw = json.dumps(dict(pod={"k": 4, "n": 3}, demand=demand, **extra))
+    return submit_raw(command, raw)
+
+
+def submit_raw(command, raw):
     output, errors = io.StringIO(), io.StringIO()
     with patch("sys.stdin", io.StringIO(raw)), redirect_stdout(output), redirect_stderr(errors):
         code = main([command, "-"])
@@ -77,3 +83,78 @@ class RequestIdentity(unittest.TestCase):
                     self.assertEqual(code, 2)
                     self.assertIn(key, errors)
                     self.assertEqual(output, "")
+
+    def test_pending_admission_matches_active_ids_and_requested_rings(self):
+        fabric = Fabric(Topology.cube(4, 3))
+        active = Request("X", 8)
+        fabric.place(active)
+        copy = fabric.copy()
+        bad_ring = Request("Y", 8, shape=(2, 2, 2), min_torus_dims=1)
+        possible = Request("Z", 8)
+        self.assertEqual(fabric.unservable([active, bad_ring, possible]), (active, bad_ring))
+        self.assertEqual(fabric, copy)
+        for admit in (fabric.place, lambda r: place_isolated(fabric, r, Domains(0), {})):
+            with self.assertRaises(NoPlacement):
+                admit(bad_ring)
+        fabric.release("X")
+        self.assertEqual(fabric.unservable([active]), ())
+        fabric.place(active)
+
+    def test_direct_duplicate_demand_rejected_even_when_first_cannot_fit(self):
+        fabric = Fabric(Topology.cube(4, 3))
+        duplicate = [Request("X", 65), Request("X", 8)]
+        with self.assertRaisesRegex(ValueError, "duplicate job_id"):
+            fabric.unservable(duplicate)
+        with patch.object(Fabric, "place") as place:
+            with self.assertRaisesRegex(ValueError, "duplicate job_id"):
+                isolation_cost(fabric.pod, duplicate, Domains(0))
+            place.assert_not_called()
+
+    def test_isolate_rejects_preloaded_state_and_recovers(self):
+        full = {"origin": [0, 0, 0], "extent": [4, 4, 4]}
+        request = [{"job_id": "X", "chips": 32}]
+        for state in ({"allocations": {"X": full}}, {"allocations": {"Y": full}},
+                      {"unhealthy": [[0, 0, 0]]}):
+            with self.subTest(state=state):
+                code, output, errors = submit("isolate", request, **state)
+                self.assertEqual((code, output), (2, ""))
+                self.assertIn("empty", errors)
+        code, output, errors = submit("isolate", request, allocations={}, unhealthy=[])
+        self.assertEqual((code, errors), (0, ""))
+        self.assertIn("32", output)
+
+    def test_duplicate_json_keys_are_never_last_wins(self):
+        rect = '{"origin":[0,0,0],"extent":[2,4,4]}'
+        for body in ('"allocations":{"X":%s,"X":%s}' % (rect, rect),
+                     '"allocations":{"X":%s},"allocations":{}' % rect,
+                     '"demand":[{"job_id":"A","job_id":"B","chips":8}]'):
+            for command in ("pack", "isolate"):
+                with self.subTest(body=body, command=command):
+                    code, output, errors = submit_raw(command, '{"pod":{"k":4,"n":3},' + body + '}')
+                    self.assertEqual((code, output), (2, ""))
+                    self.assertIn("duplicate", errors)
+
+    def test_preloaded_rectangles_are_disjoint_in_bounds_and_integral(self):
+        pod = Topology.cube(4, 3)
+        a = SliceRect((0, 0, 0), (2, 4, 4))
+        b = SliceRect((1, 0, 0), (2, 4, 4))
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            Fabric(pod, {"A": a, "B": b})
+        for bad in ({"allocations": {"A": vars(a), "B": vars(b)}},
+                    {"allocations": {"A": {"origin": [0, 0], "extent": [1, 1]}}},
+                    {"allocations": {"A": {"origin": [3, 0, 0], "extent": [2, 1, 1]}}},
+                    {"allocations": {"A": {"origin": [0, 0, 0], "extent": [1.5, 1, 1]}}},
+                    {"allocations": []}, {"unhealthy": [[4, 0, 0]]},
+                    {"unhealthy": [[0, 0, 0], [0, False, 0]]}):
+            with self.subTest(state=bad):
+                code, output, _ = submit("pack", [], **bad)
+                self.assertEqual((code, output), (2, ""))
+        touching = SliceRect((2, 0, 0), (2, 4, 4))
+        full = Fabric(pod, {"A": a, "B": touching})
+        self.assertEqual((full.free_chips(), full.allocated_chips()), (0, 64))
+        # A chip may fail within a running slice. Its occupancy is still counted once.
+        self.assertEqual(full.cordon((0, 0, 0)).copy().free_chips(), 0)
+        code, output, _ = submit("pack", [{"job_id": "B", "chips": 32}],
+                                 allocations={"A": vars(a)})
+        self.assertEqual(code, 0)
+        self.assertIn("64 in 2 slice(s)", output)

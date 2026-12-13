@@ -26,6 +26,7 @@ from .packing import (
     OBJECTIVES,
     Request,
     candidate_shapes,
+    distinct_requests,
     shape_report,
 )
 from .reconstitute import Policy as AutonomyPolicy
@@ -61,6 +62,15 @@ class Unreadable(Exception):
 # -- input ------------------------------------------------------------------
 
 
+def _unique_object(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+    obj: Dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise Unreadable(f"duplicate JSON key {key!r}")
+        obj[key] = value
+    return obj
+
+
 def _load(path: Optional[str]) -> Dict[str, Any]:
     if path in (None, "-"):
         text = sys.stdin.read()
@@ -71,7 +81,7 @@ def _load(path: Optional[str]) -> Dict[str, Any]:
         except OSError as exc:
             raise Unreadable(str(exc)) from exc
     try:
-        doc = json.loads(text)
+        doc = json.loads(text, object_pairs_hook=_unique_object)
     except json.JSONDecodeError as exc:
         raise Unreadable(f"not JSON: {exc}") from exc
     if not isinstance(doc, dict):
@@ -101,7 +111,6 @@ def _requests(doc: Dict[str, Any], field: str = "demand") -> List[Request]:
     if not isinstance(raw, list):
         raise Unreadable(f"'{field}' must be a list")
     out: List[Request] = []
-    seen = set()
     for i, item in enumerate(raw):
         if not isinstance(item, dict):
             raise Unreadable(f"{field}[{i}] must be an object")
@@ -109,38 +118,40 @@ def _requests(doc: Dict[str, Any], field: str = "demand") -> List[Request]:
             request = Request(
                 job_id=item["job_id"],
                 chips=item["chips"],
-                shape=tuple(item["shape"]) if item.get("shape") else None,
-                min_torus_dims=int(item.get("min_torus_dims", 0)),
+                shape=tuple(item["shape"]) if item.get("shape") is not None else None,
+                min_torus_dims=item.get("min_torus_dims", 0),
                 tenant=str(item.get("tenant", "")),
                 priority=int(item.get("priority", 0)),
             )
-            if request.job_id in seen:
-                raise ValueError(f"duplicate job_id {request.job_id!r}")
-            seen.add(request.job_id)
             out.append(request)
         except (KeyError, TypeError, ValueError) as exc:
             raise Unreadable(f"{field}[{i}]: {exc}") from exc
-    return out
+    return list(distinct_requests(out))
 
 
 def _fabric(doc: Dict[str, Any]) -> Tuple[Fabric, Dict[str, str]]:
     pod = _pod(doc)
-    fabric = Fabric(pod)
+    allocations = doc.get("allocations", {})
+    unhealthy = doc.get("unhealthy", [])
+    if not isinstance(allocations, dict) or not isinstance(unhealthy, list):
+        raise Unreadable("allocations must be an object and unhealthy a list")
     owners: Dict[str, str] = {}
+    slices: Dict[str, SliceRect] = {}
     try:
-        for coord in doc.get("unhealthy", []):
-            fabric.unhealthy.add(tuple(int(c) for c in coord))
-        for job_id, rect in (doc.get("allocations") or {}).items():
-            fabric.allocations[job_id] = SliceRect(
-                tuple(int(c) for c in rect["origin"]),
-                tuple(int(c) for c in rect["extent"]),
-            )
+        for job_id, rect in allocations.items():
+            if not isinstance(rect, dict):
+                raise Unreadable(f"allocation {job_id!r} must be an object")
+            slices[job_id] = SliceRect(tuple(rect["origin"]), tuple(rect["extent"]))
             if rect.get("tenant"):
                 owners[job_id] = str(rect["tenant"])
+        fabric = Fabric(pod, slices)
+        for coord in unhealthy:
+            chip = tuple(coord)
+            fabric._check_coord(chip)
+            fabric.unhealthy.add(chip)
+        return fabric, owners
     except (KeyError, TypeError, ValueError) as exc:
-        raise Unreadable(f"bad allocations: {exc}") from exc
-    fabric.__post_init__()
-    return fabric, owners
+        raise Unreadable(f"bad allocations or unhealthy chips: {exc}") from exc
 
 
 def _domains(doc: Dict[str, Any]) -> Domains:
@@ -251,7 +262,10 @@ def cmd_cordon(args: argparse.Namespace) -> int:
 
 def cmd_isolate(args: argparse.Namespace) -> int:
     doc = _load(args.scenario)
-    pod = _pod(doc)
+    fabric, _ = _fabric(doc)
+    if fabric.allocations or fabric.unhealthy:
+        raise Unreadable("isolate requires an empty, healthy pod")
+    pod = fabric.pod
     domains = _domains(doc)
     demand = _requests(doc)
     policy = IsolationPolicy(

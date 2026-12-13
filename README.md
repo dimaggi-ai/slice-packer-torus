@@ -135,8 +135,15 @@ string `job_id` per job and a positive integer `chips` count. The CLI
 rejects blank or whitespace-padded IDs, repeated demand IDs and invalid
 chip counts with exit 2. In Python, `Fabric.place` and `place_isolated`
 raise `ValueError` before replacing an active job. Release the old slice
-before reusing its ID. The geometry model reports placeable rectangles,
-without verifying scale-out or checkpoint throughput.
+before reusing its ID. `Fabric.unservable` includes requests whose IDs are
+already active. Both it and `isolation_cost` reject duplicate pending IDs.
+
+Scenario JSON requires unique object keys. Preloaded slices must fit the
+pod and cannot overlap other slices. A failed chip can lie inside a running
+slice. The `isolate` CLI compares two empty, healthy pods and returns exit 2
+for nonempty `allocations` or `unhealthy` inputs. For a populated pod use
+`place_isolated` with its fabric and owner map. The geometry model reports
+placeable rectangles without verifying scale-out or checkpoint throughput.
 
 Run the identity and recovery checks offline from the repository root
 with `PYTHONPATH=src python3 -m unittest discover -s tests -p test_request_identity.py -v`.

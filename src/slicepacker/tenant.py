@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple
 
-from .packing import Fabric, NoPlacement, Request, candidate_shapes, shape_report
+from .packing import Fabric, NoPlacement, Request, candidate_shapes, distinct_requests, shape_report
 from .torus import Coord, SliceRect, Topology
 
 
@@ -127,7 +127,8 @@ def conflicts(request: Request, pod: Topology, domains: Domains) -> Tuple[str, .
     out: List[str] = []
     if request.min_torus_dims <= 0:
         return ()
-    shapes = [s for s in candidate_shapes(request.chips, pod)
+    candidates = (request.shape,) if request.shape is not None else candidate_shapes(request.chips, pod)
+    shapes = [s for s in candidates
               if shape_report(s, pod)["torus_dims"] >= request.min_torus_dims]
     if not shapes:
         return (f"no shape of {request.chips} chips has {request.min_torus_dims} "
@@ -250,7 +251,7 @@ def isolation_cost(
     chips_open = chips_iso = 0
     refused: List[str] = []
 
-    for request in demand:
+    for request in distinct_requests(demand):
         try:
             open_fab.place(request)
             admitted_open += 1

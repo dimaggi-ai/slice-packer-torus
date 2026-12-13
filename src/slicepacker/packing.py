@@ -57,13 +57,28 @@ class Request:
         _validate_job_id(self.job_id)
         if type(self.chips) is not int or self.chips < 1:
             raise ValueError("chips must be a positive integer")
+        if self.shape is not None and (
+            not self.shape or any(type(n) is not int or n < 1 for n in self.shape)
+        ):
+            raise ValueError("shape needs positive integer extents")
         if self.shape is not None and math.prod(self.shape) != self.chips:
             raise ValueError(
                 f"shape {self.shape} holds {math.prod(self.shape)} chips, "
                 f"not the {self.chips} requested"
             )
-        if self.min_torus_dims < 0:
-            raise ValueError("min_torus_dims cannot be negative")
+        if type(self.min_torus_dims) is not int or self.min_torus_dims < 0:
+            raise ValueError("min_torus_dims must be a nonnegative integer")
+
+
+def distinct_requests(demand: Iterable[Request]) -> Tuple[Request, ...]:
+    """Reject duplicate pending IDs even if an earlier request was refused."""
+    batch = tuple(demand)
+    seen = set()
+    for request in batch:
+        if request.job_id in seen:
+            raise ValueError(f"duplicate job_id {request.job_id!r}")
+        seen.add(request.job_id)
+    return batch
 
 
 def candidate_shapes(chips: int, pod: Topology) -> Tuple[Coord, ...]:
@@ -158,11 +173,22 @@ class Fabric:
     unhealthy: Set[Coord] = field(default_factory=set)
 
     def __post_init__(self) -> None:
-        for job_id in self.allocations:
+        for job_id, rect in self.allocations.items():
             _validate_job_id(job_id)
+            if not isinstance(rect, SliceRect) or not rect.fits_in(self.pod):
+                raise ValueError(f"allocation {job_id!r} does not fit in this pod")
+        for (a, first), (b, second) in itertools.combinations(self.allocations.items(), 2):
+            if first.overlaps(second):
+                raise ValueError(f"allocations {a!r} and {b!r} overlap")
+        # A cordon may intersect a live allocation until recovery.
         for coord in self.unhealthy:
-            if len(coord) != self.pod.ndim:
-                raise ValueError(f"{coord} is not a coordinate in this pod")
+            self._check_coord(coord)
+
+    def _check_coord(self, coord: Coord) -> None:
+        if len(coord) != self.pod.ndim or any(type(c) is not int for c in coord):
+            raise ValueError(f"{coord} is not a coordinate in this pod")
+        if any(c < 0 or c >= t for c, t in zip(coord, self.pod.extents)):
+            raise ValueError(f"{coord} is outside the pod")
 
     # -- occupancy -----------------------------------------------------------
 
@@ -328,9 +354,14 @@ class Fabric:
         "can I admit all of them", which is a different and harder question.
         """
         out = []
-        for request in demand:
-            if request.shape is not None:
-                fits = any(self.is_free(r) for r in self.positions(request.shape))
+        for request in distinct_requests(demand):
+            if request.job_id in self.allocations:
+                fits = False
+            elif request.shape is not None:
+                rect = SliceRect((0,) * self.pod.ndim, request.shape)
+                fits = (rect.fits_in(self.pod)
+                        and rect.torus_dims(self.pod) >= request.min_torus_dims
+                        and any(self.is_free(r) for r in self.positions(request.shape)))
             else:
                 fits = self.can_place(request.chips,
                                       min_torus_dims=request.min_torus_dims)
@@ -360,10 +391,7 @@ class Fabric:
         """
         out = self.copy()
         for coord in coords:
-            if len(coord) != self.pod.ndim:
-                raise ValueError(f"{coord} is not a coordinate in this pod")
-            if any(c < 0 or c >= t for c, t in zip(coord, self.pod.extents)):
-                raise ValueError(f"{coord} is outside the pod")
+            self._check_coord(coord)
             out.unhealthy.add(coord)
         return out
 

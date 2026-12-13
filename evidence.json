@@ -338,7 +338,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "bbceb0e02c5c334b42a0528c4f79a20d512a3ae5b4e2fa8517a9b31398160418"
+      "sha256": "123925ade6e63cbed7077b62d69566391bf382d799060b36ce44fedbe8775bbf"
     },
     {
       "path": "src/slicepacker/ocs.py",
