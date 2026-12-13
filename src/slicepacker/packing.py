@@ -38,6 +38,13 @@ def _validate_job_id(job_id: str) -> None:
         raise ValueError("job_id must be a nonempty string without surrounding whitespace")
 
 
+def validate_job(job_id: str, chips: int) -> None:
+    """Check the common input contract before choosing a placement path."""
+    _validate_job_id(job_id)
+    if type(chips) is not int or chips < 1:
+        raise ValueError("chips must be a positive integer")
+
+
 @dataclass(frozen=True)
 class Request:
     """A tenant wants this many chips, under these constraints."""
@@ -54,9 +61,9 @@ class Request:
     priority: int = 0
 
     def __post_init__(self) -> None:
-        _validate_job_id(self.job_id)
-        if type(self.chips) is not int or self.chips < 1:
-            raise ValueError("chips must be a positive integer")
+        validate_job(self.job_id, self.chips)
+        if type(self.priority) is not int:
+            raise ValueError("priority must be an integer")
         if self.shape is not None and (
             not self.shape or any(type(n) is not int or n < 1 for n in self.shape)
         ):

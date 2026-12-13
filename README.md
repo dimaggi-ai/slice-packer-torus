@@ -130,12 +130,15 @@ Exit codes are part of the interface: `0` answered, `1` **refused**, `2` the
 input could not be read. A refusal is a correct answer, and a scheduler that
 treats it as an error papers over the conditions this tool exists to surface.
 
-**SIMULATED · static pod requests (2026-12-13).** Use one case-sensitive
-string `job_id` per job and a positive integer `chips` count. The CLI
-rejects blank or whitespace-padded IDs, repeated demand IDs and invalid
-chip counts with exit 2. In Python, `Fabric.place` and `place_isolated`
-raise `ValueError` before replacing an active job. Release the old slice
-before reusing its ID. `Fabric.unservable` includes requests whose IDs are
+**SIMULATED · pod requests (2026-12-13).** Use one case-sensitive
+string `job_id` per job and a positive integer `chips` count. Optional
+`priority` metadata accepts signed integers and defaults to zero. Placement
+follows arrival order. The CLI rejects blank or whitespace-padded IDs,
+repeated demand IDs and invalid chip counts or priorities with exit 2.
+In Python, `Fabric.place`, `SeamFabric.place`, `place_isolated` and
+`OCSPod.place` raise `ValueError` on a repeated active ID, preserving
+the existing allocation. Release the old slice before reusing its ID.
+`Fabric.unservable` includes requests whose IDs are
 already active. Both it and `isolation_cost` reject duplicate pending IDs.
 
 Scenario JSON requires unique object keys. Preloaded slices must fit the

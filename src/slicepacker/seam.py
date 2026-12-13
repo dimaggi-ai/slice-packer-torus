@@ -245,6 +245,7 @@ class SeamFabric(Fabric):
 
         Same shape order, same first-fit rule (the lowest origin in the order
         :meth:`positions` lists them), found from the bitmasks."""
+        self.require_new_job(request.job_id)
         if request.shape is not None:
             shapes: Sequence[Coord] = (request.shape,)
         else:

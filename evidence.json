@@ -338,11 +338,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "123925ade6e63cbed7077b62d69566391bf382d799060b36ce44fedbe8775bbf"
+      "sha256": "284302837e6babe7dbe7870c8c6ca26197f4228ade3de17128ca237b0b77953f"
     },
     {
       "path": "src/slicepacker/ocs.py",
-      "sha256": "de22ce7b915211251cd87957758544ca08ddd02009c6076be42a4dbb228ed8e9"
+      "sha256": "c3ab780164fa67205af2dc86a783276c8b7796114133d57ac95952cc03224605"
     },
     {
       "path": "validation/validate_ocs.py",
@@ -358,7 +358,7 @@
     },
     {
       "path": "src/slicepacker/seam.py",
-      "sha256": "0212e52daa95100659dc2a42acfd2f087faf76744374d501487c5915444093c5"
+      "sha256": "59392629da763b270db314d44277301a6279713387420c7b852177e0ccbd7ebe"
     }
   ]
 }

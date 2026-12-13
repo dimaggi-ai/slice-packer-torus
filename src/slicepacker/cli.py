@@ -121,7 +121,7 @@ def _requests(doc: Dict[str, Any], field: str = "demand") -> List[Request]:
                 shape=tuple(item["shape"]) if item.get("shape") is not None else None,
                 min_torus_dims=item.get("min_torus_dims", 0),
                 tenant=str(item.get("tenant", "")),
-                priority=int(item.get("priority", 0)),
+                priority=item.get("priority", 0),
             )
             out.append(request)
         except (KeyError, TypeError, ValueError) as exc:

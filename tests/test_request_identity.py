@@ -10,6 +10,8 @@ from slicepacker import (
     Domains, Fabric, NoPlacement, Request, SliceRect, Topology, isolation_cost, place_isolated,
 )
 from slicepacker.cli import main
+from slicepacker.ocs import OCSPod
+from slicepacker.seam import SeamFabric
 
 
 def submit(command, demand, **extra):
@@ -26,15 +28,73 @@ def submit_raw(command, raw):
 
 class RequestIdentity(unittest.TestCase):
     def test_existing_slice_survives_collision_then_can_be_released(self):
-        pod = Fabric(Topology.cube(4, 3))
-        original = pod.place(Request("X", 32))
-        with self.assertRaisesRegex(ValueError, "already placed"):
-            pod.place(Request("X", 32))
-        self.assertEqual(pod.allocations, {"X": original})
-        self.assertEqual(pod.free_chips(), 32)
-        self.assertEqual(pod.release("X"), original)
-        pod.place(Request("X", 64))
+        for fabric in (Fabric, SeamFabric):
+            with self.subTest(fabric=fabric):
+                pod = fabric(Topology.cube(4, 3))
+                original = pod.place(Request("X", 32))
+                with self.assertRaisesRegex(ValueError, "already placed"):
+                    pod.place(Request("X", 32))
+                self.assertEqual(pod.allocations, {"X": original})
+                self.assertEqual(pod.free_chips(), 32)
+                self.assertEqual(pod.release("X"), original)
+                pod.place(Request("X", 64))
+                self.assertEqual(pod.free_chips(), 0)
+
+    def test_wrapped_slice_cannot_be_displaced_even_by_infeasible_demand(self):
+        pod = SeamFabric(Topology.cube(4, 1), unhealthy={(1,), (2,)})
+        original = pod.place(Request("X", 2))
+        self.assertEqual(original.origin, (3,))
+        for chips in (1, 5):
+            with self.assertRaisesRegex(ValueError, "already placed"):
+                pod.place(Request("X", chips))
+            self.assertEqual(pod.allocations, {"X": original})
+            self.assertEqual(pod.free_chips(), 0)
+        pod.release("X")
+        self.assertEqual(pod.place(Request("X", 2)), original)
+
+    def test_ocs_sub_and_stitched_slices_share_one_live_namespace(self):
+        for before, after in ((32, 32), (32, 64), (64, 32), (64, 64)):
+            with self.subTest(before=before, after=after):
+                pod = OCSPod(2)
+                pod.place("X", before)
+                state = (dict(pod.stitched), dict(pod.sub), pod.free_chips())
+                with self.assertRaisesRegex(ValueError, "already placed"):
+                    pod.place("X", after)
+                self.assertEqual((pod.stitched, pod.sub, pod.free_chips()), state)
+                pod.release("X")
+                pod.place("X", after)
+                self.assertEqual(pod.allocated_chips(), after)
+
+    def test_ocs_checks_inputs_before_selecting_a_cube(self):
+        pod = OCSPod(2)
+        for chips in (32, 64):
+            for job_id in ("", " X", True, 1, [], None):
+                with self.subTest(chips=chips, job_id=job_id):
+                    with self.assertRaisesRegex(ValueError, "job_id"):
+                        pod.place(job_id, chips)
+        for chips in (True, 0, -1, 32.0, 64.0, "64"):
+            with self.subTest(chips=chips):
+                with self.assertRaisesRegex(ValueError, "chips"):
+                    pod.place("X", chips)
+        self.assertEqual(pod.allocated_chips(), 0)
+        pod.place("X", 128)
         self.assertEqual(pod.free_chips(), 0)
+
+    def test_priorities_are_integers_in_the_library_and_cli(self):
+        for value in (True, False, 1.9, 1.0, "1", None, [], float("inf")):
+            request = dict(job_id="X", chips=32, priority=value)
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "priority"):
+                    Request(**request)
+            for command in ("pack", "isolate"):
+                with self.subTest(command=command, value=value):
+                    code, output, errors = submit(command, [request])
+                    self.assertEqual((code, output), (2, ""))
+                    self.assertIn("priority", errors)
+        for value in (-1, 0, 1):
+            request = dict(job_id="X", chips=32, priority=value)
+            self.assertEqual(Request(**request).priority, value)
+            self.assertEqual(submit("pack", [request])[0], 0)
 
     def test_isolation_preserves_owner_and_geometry(self):
         pod = Fabric(Topology.cube(4, 3))

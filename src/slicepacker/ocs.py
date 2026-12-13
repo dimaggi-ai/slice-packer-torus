@@ -49,7 +49,7 @@ from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 from .cordon import cheapest_shrink
-from .packing import Fabric, NoPlacement, Request, candidate_shapes
+from .packing import Fabric, NoPlacement, Request, candidate_shapes, validate_job
 from .seam import cheapest_shrink_across_seam
 from .torus import Coord, SliceRect, Topology
 
@@ -440,6 +440,7 @@ class OCSPod:
 
     def place(self, job_id: str, chips: int):
         """Place a job. Raises :class:`NoPlacement` when it cannot."""
+        validate_job(job_id, chips)
         if job_id in self.stitched or job_id in self.sub:
             raise ValueError(f"{job_id} is already placed")
         cube = self.config.cube_chips
