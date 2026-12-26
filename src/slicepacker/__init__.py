@@ -79,6 +79,13 @@ from .tenant import (
 )
 from .tenant import Policy as IsolationPolicy
 from .torus import Coord, SliceRect, Topology
+from .gang_fragmentation import (
+    EVIDENCE_CLASSES, JOB_CLASSES, PACKING_POLICIES, UPSTREAM_QUALIFICATION_SCHEMA,
+    CapacityBuckets, CapacityConservationError, DatedAssumption, GangJobRequest,
+    JobPlacementRecord, PackingPolicyReport, PolicyComparisonReport,
+    TorusFabricTopology, UpstreamFabricQualification,
+    compare_packing_policies, evaluate_packing_policy, verify_capacity_conservation,
+)
 
 __version__ = "1.1.0"
 
@@ -107,4 +114,11 @@ __all__ = [
     # reconstitute
     "Autonomy", "Kind", "Candidate", "Reconstitution", "AutonomyPolicy",
     "reconstitution_plan", "rank",
+    # gang fragmentation economics
+    "EVIDENCE_CLASSES", "UPSTREAM_QUALIFICATION_SCHEMA", "JOB_CLASSES",
+    "PACKING_POLICIES", "CapacityConservationError", "DatedAssumption",
+    "UpstreamFabricQualification", "TorusFabricTopology", "GangJobRequest",
+    "CapacityBuckets", "JobPlacementRecord", "PackingPolicyReport",
+    "PolicyComparisonReport", "verify_capacity_conservation",
+    "evaluate_packing_policy", "compare_packing_policies",
 ]
